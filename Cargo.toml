@@ -1,0 +1,41 @@
+[package]
+name = "capricorn"
+version = "0.1.0"
+edition = "2021"
+description = "Capricorn, a native macOS application launcher written in Rust"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+toml = "0.8"
+unicode-normalization = "0.1"
+walkdir = "2"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6.5"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = [
+    "NSApplication",
+    "NSBezierPath",
+    "NSColor",
+    "NSControl",
+    "NSFont",
+    "NSFontManager",
+    "NSGraphics",
+    "NSImage",
+    "NSImageView",
+    "NSPanel",
+    "NSResponder",
+    "NSRunningApplication",
+    "NSText",
+    "NSTextField",
+    "NSTextView",
+    "NSView",
+    "NSWindow",
+    "NSWorkspace",
+    "objc2-core-foundation",
+] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = [
+    "NSGeometry",
+    "NSNotification",
+    "NSObject",
+    "NSString",
+] }

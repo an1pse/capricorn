@@ -1,0 +1,28 @@
+[applications]
+search_dirs = [
+    "/Applications",
+    "/System/Applications",
+    "~/Applications",
+]
+
+[search]
+max_results = 8
+
+[window]
+width = 760.0
+height = 320.0 # Maximum height; the panel grows to fit visible suggestions.
+
+[font]
+family = "SF Pro"
+size = 15.0 # AppKit point size
+bold = true
+
+[theme]
+background = "#282828"
+foreground = "#ebdbb2"
+accent = "#fe8019"
+input_background = "#3c3836"
+border = "#665c54"
+muted = "#a89984"
+selection_background = "#fe8019"
+selection_foreground = "#282828"
