@@ -53,7 +53,7 @@ fn inside_app_bundle(entry: &DirEntry) -> bool {
     entry.path().ancestors().skip(1).any(is_app_bundle)
 }
 
-fn is_app_bundle(path: &Path) -> bool {
+pub(crate) fn is_app_bundle(path: &Path) -> bool {
     path.extension()
         .and_then(OsStr::to_str)
         .is_some_and(|extension| extension.eq_ignore_ascii_case("app"))

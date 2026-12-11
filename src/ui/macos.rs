@@ -360,7 +360,7 @@ impl LauncherDelegate {
                     NSSize::new(APP_ICON_SIZE, APP_ICON_SIZE),
                 ),
             );
-            let name = text_label(mtm, "", &font);
+            let name = text_label(mtm, &font);
             name.setTextColor(Some(&color(&self.ivars().config.theme.foreground)));
             background.setHidden(true);
             icon.setHidden(true);
@@ -675,8 +675,8 @@ pub fn run(config: Config, applications: Vec<Application>) -> Result<(), String>
     Ok(())
 }
 
-fn text_label(mtm: MainThreadMarker, initial_text: &str, font: &NSFont) -> Retained<NSTextField> {
-    let field = NSTextField::wrappingLabelWithString(&NSString::from_str(initial_text), mtm);
+fn text_label(mtm: MainThreadMarker, font: &NSFont) -> Retained<NSTextField> {
+    let field = NSTextField::wrappingLabelWithString(ns_string!(""), mtm);
     field.setBezeled(false);
     field.setBordered(false);
     field.setEditable(false);
