@@ -5,11 +5,13 @@ After using macOS' spotlight after a while, I grew tired on waiting for it to se
 For example, I have to wait for more or less half a second for it to search. I want something that can look up stuff as fast as
 Linux's launch tools (e.g. rofi, dmenu).
 
-## Features:
+## Features
 
-The scope of this program is really small that it covers only these things:
-- Application Search
-- Navigation with Up & Down arrow keys, or Ctrl+P and Ctrl+N
+- Searches installed `.app` bundles with case-insensitive, typo-tolerant matching.
+- Shows application icons and lets you navigate with arrow keys or Ctrl+P/Ctrl+N.
+- Enter launches the highlighted app; Escape or losing focus closes the launcher.
+- Uses a compact rounded UI with Gruvbox colors and an orange selection accent.
+- Supports TOML configuration, with SF Pro as the default font.
 
 ## Installation and Usage
 
@@ -19,20 +21,26 @@ Install instructions:
 
 Clone this repository and cd into it and run the following to install:
 ```sh
-$> cargo install --path . --root "$HOME/.local"
+cargo install --path . --root "$HOME/.local"
 ```
 Make sure that the .local/bin folder is in your system PATH. After install, you can run the program in your terminal by:
 ```sh
-$> capricorn
+capricorn
 ```
 Or add a keyboard shortcut in your window manager (e.g. aerospace) to launch.
 
-Capricorn reads configuration from:
+Copy the sample configuration from the repository root to:
 
-There is a sample config file in this repository and you may copy that to this path:
 ```sh
-$> cd ~/Library/Application Support/Capricorn/config.toml
+mkdir -p ~/.config/capricorn
+cp config.example.toml ~/.config/capricorn/config.toml
 ```
 
+Capricorn reads `~/.config/capricorn/config.toml` first. If it is absent, it
+still reads existing configuration from `~/Library/Application Support/Capricorn/`
+or the former `~/Library/Application Support/MacOS Launcher/` directory.
+
 ## Credits
-The implementation of this software was inspired by [dmenu](https://tools.suckless.org/dmenu/).
+
+Capricorn is a native macOS launcher written in Rust with AppKit, inspired by
+[dmenu](https://tools.suckless.org/dmenu/).
