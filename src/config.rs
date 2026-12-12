@@ -180,18 +180,10 @@ fn config_path() -> Option<PathBuf> {
             .join("Application Support")
             .join("Capricorn")
             .join("config.toml");
-        let legacy_path = home
-            .join("Library")
-            .join("Application Support")
-            .join("MacOS Launcher")
-            .join("config.toml");
-
         if new_path.exists() {
             new_path
         } else if previous_path.exists() {
             previous_path
-        } else if legacy_path.exists() {
-            legacy_path
         } else {
             new_path
         }

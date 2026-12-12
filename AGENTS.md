@@ -25,4 +25,4 @@ Write commit subjects in the imperative mood, capitalize the first word, keep th
 
 ## Configuration
 
-Use `config.example.toml` as the reference for `~/.config/capricorn/config.toml`. Existing files under `~/Library/Application Support/Capricorn/` and the former `MacOS Launcher` folder remain fallback sources when the new file is absent. Do not commit personal configuration or build output; `/target` is ignored.
+Use `config.example.toml` as the reference for `~/.config/capricorn/config.toml`. Existing files under `~/Library/Application Support/Capricorn/` remain a fallback source when the new file is absent. Do not commit personal configuration or build output; `/target` is ignored.

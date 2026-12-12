@@ -37,8 +37,7 @@ cp config.example.toml ~/.config/capricorn/config.toml
 ```
 
 Capricorn reads `~/.config/capricorn/config.toml` first. If it is absent, it
-still reads existing configuration from `~/Library/Application Support/Capricorn/`
-or the former `~/Library/Application Support/MacOS Launcher/` directory.
+it still reads existing configuration from `~/Library/Application Support/Capricorn/`.
 
 ## Credits
 
