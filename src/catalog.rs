@@ -84,3 +84,133 @@ fn add_application(
         path: canonical_path,
     });
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    struct TempDir(PathBuf);
+
+    impl TempDir {
+        fn new() -> Self {
+            static COUNTER: AtomicUsize = AtomicUsize::new(0);
+            let path = std::env::temp_dir().join(format!(
+                "capricorn-catalog-{}-{}",
+                std::process::id(),
+                COUNTER.fetch_add(1, Ordering::Relaxed)
+            ));
+            fs::create_dir_all(&path).unwrap();
+            Self(path.canonicalize().unwrap())
+        }
+
+        fn dir(&self, relative: &str) -> PathBuf {
+            let path = self.0.join(relative);
+            fs::create_dir_all(&path).unwrap();
+            path
+        }
+
+        fn file(&self, relative: &str) -> PathBuf {
+            let path = self.0.join(relative);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(&path, b"").unwrap();
+            path
+        }
+    }
+
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn names(applications: &[Application]) -> Vec<&str> {
+        applications.iter().map(|app| app.name.as_str()).collect()
+    }
+
+    #[test]
+    fn recognizes_app_extension_case_insensitively() {
+        assert!(is_app_bundle(Path::new("/Applications/Safari.app")));
+        assert!(is_app_bundle(Path::new("/Applications/Legacy.APP")));
+        assert!(!is_app_bundle(Path::new("/Applications/Utilities")));
+        assert!(!is_app_bundle(Path::new("/Applications/notes.application")));
+    }
+
+    #[test]
+    fn discovers_bundles_in_nested_folders() {
+        let root = TempDir::new();
+        root.dir("Safari.app");
+        root.dir("Utilities/Terminal.app");
+        root.dir("Games/Puzzles/Chess.app");
+
+        let applications = discover(&[root.0.clone()]);
+        assert_eq!(names(&applications), ["Chess", "Safari", "Terminal"]);
+    }
+
+    #[test]
+    fn skips_bundles_nested_inside_other_bundles() {
+        let root = TempDir::new();
+        root.dir("Xcode.app/Contents/Developer/Applications/Simulator.app");
+
+        let applications = discover(&[root.0.clone()]);
+        assert_eq!(names(&applications), ["Xcode"]);
+    }
+
+    #[test]
+    fn ignores_plain_folders_and_app_named_files() {
+        let root = TempDir::new();
+        root.dir("Utilities");
+        root.file("Fake.app");
+        root.file("readme.txt");
+
+        assert!(discover(&[root.0.clone()]).is_empty());
+    }
+
+    #[test]
+    fn ignores_missing_search_dirs() {
+        let root = TempDir::new();
+        assert!(discover(&[root.0.join("does-not-exist")]).is_empty());
+    }
+
+    #[test]
+    fn accepts_a_bundle_given_directly_as_search_dir() {
+        let root = TempDir::new();
+        let bundle = root.dir("Direct.app");
+
+        let applications = discover(&[bundle.clone()]);
+        assert_eq!(names(&applications), ["Direct"]);
+        assert_eq!(applications[0].path, bundle);
+    }
+
+    #[test]
+    fn lists_each_bundle_once_across_overlapping_search_dirs() {
+        let root = TempDir::new();
+        let utilities = root.dir("Utilities");
+        root.dir("Utilities/Terminal.app");
+
+        let applications = discover(&[root.0.clone(), utilities, root.0.clone()]);
+        assert_eq!(names(&applications), ["Terminal"]);
+    }
+
+    #[test]
+    fn sorts_names_case_insensitively() {
+        let root = TempDir::new();
+        root.dir("zed.app");
+        root.dir("Alacritty.app");
+        root.dir("iTerm.app");
+
+        let applications = discover(&[root.0.clone()]);
+        assert_eq!(names(&applications), ["Alacritty", "iTerm", "zed"]);
+    }
+
+    #[test]
+    fn stores_canonical_bundle_paths() {
+        let root = TempDir::new();
+        let bundle = root.dir("Utilities/Console.app");
+        let indirect = root.0.join("Utilities/../Utilities");
+
+        let applications = discover(&[indirect]);
+        assert_eq!(applications[0].path, bundle);
+    }
+}

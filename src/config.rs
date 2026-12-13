@@ -117,6 +117,19 @@ impl Default for ThemeConfig {
     }
 }
 
+impl ThemeConfig {
+    // Older config files wrote the former default Gruvbox yellow values
+    // explicitly. Move those defaults to the new orange accent.
+    fn migrate_legacy_defaults(&mut self) {
+        if self.accent.eq_ignore_ascii_case("#fabd2f") {
+            self.accent = "#fe8019".into();
+        }
+        if self.selection_background.eq_ignore_ascii_case("#d79921") {
+            self.selection_background = self.accent.clone();
+        }
+    }
+}
+
 impl Config {
     pub fn load() -> Self {
         let Some(path) = config_path() else {
@@ -127,18 +140,7 @@ impl Config {
         match fs::read_to_string(&path) {
             Ok(contents) => match toml::from_str::<Self>(&contents) {
                 Ok(mut config) => {
-                    // Older config files wrote the former default Gruvbox yellow
-                    // values explicitly. Move those defaults to the new orange accent.
-                    if config.theme.accent.eq_ignore_ascii_case("#fabd2f") {
-                        config.theme.accent = "#fe8019".into();
-                    }
-                    if config
-                        .theme
-                        .selection_background
-                        .eq_ignore_ascii_case("#d79921")
-                    {
-                        config.theme.selection_background = config.theme.accent.clone();
-                    }
+                    config.theme.migrate_legacy_defaults();
                     config
                 }
                 Err(error) => {
@@ -171,10 +173,7 @@ impl Config {
 
 fn config_path() -> Option<PathBuf> {
     home_dir().map(|home| {
-        let new_path = home
-            .join(".config")
-            .join("capricorn")
-            .join("config.toml");
+        let new_path = home.join(".config").join("capricorn").join("config.toml");
         let previous_path = home
             .join("Library")
             .join("Application Support")
@@ -206,4 +205,153 @@ fn expand_home(value: &str) -> PathBuf {
     }
 
     Path::new(value).to_path_buf()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parse(contents: &str) -> Config {
+        toml::from_str(contents).expect("config should parse")
+    }
+
+    #[test]
+    fn empty_file_uses_all_defaults() {
+        let config = parse("");
+        let defaults = Config::default();
+        assert_eq!(
+            config.applications.search_dirs,
+            defaults.applications.search_dirs
+        );
+        assert_eq!(config.search.max_results, 8);
+        assert_eq!(config.window.width, 760.0);
+        assert_eq!(config.window.height, 320.0);
+        assert_eq!(config.font.family, "SF Pro");
+        assert_eq!(config.theme.accent, "#fe8019");
+    }
+
+    #[test]
+    fn partial_sections_keep_defaults_for_missing_fields() {
+        let config = parse(
+            r##"
+            [window]
+            width = 900.0
+
+            [theme]
+            accent = "#83a598"
+            "##,
+        );
+        assert_eq!(config.window.width, 900.0);
+        assert_eq!(config.window.height, 320.0);
+        assert_eq!(config.theme.accent, "#83a598");
+        assert_eq!(config.theme.background, "#282828");
+        assert_eq!(config.search.max_results, 8);
+    }
+
+    #[test]
+    fn rejects_fields_with_wrong_types() {
+        assert!(toml::from_str::<Config>("[search]\nmax_results = \"eight\"").is_err());
+    }
+
+    #[test]
+    fn example_config_matches_defaults() {
+        let example = parse(include_str!("../config.example.toml"));
+        let defaults = Config::default();
+
+        assert_eq!(
+            example.applications.search_dirs,
+            defaults.applications.search_dirs
+        );
+        assert_eq!(example.search.max_results, defaults.search.max_results);
+        assert_eq!(example.window.width, defaults.window.width);
+        assert_eq!(example.window.height, defaults.window.height);
+        assert_eq!(example.font.family, defaults.font.family);
+        assert_eq!(example.font.size, defaults.font.size);
+        assert_eq!(example.font.bold, defaults.font.bold);
+
+        let (theme, default_theme) = (&example.theme, &defaults.theme);
+        assert_eq!(theme.background, default_theme.background);
+        assert_eq!(theme.foreground, default_theme.foreground);
+        assert_eq!(theme.accent, default_theme.accent);
+        assert_eq!(theme.input_background, default_theme.input_background);
+        assert_eq!(theme.border, default_theme.border);
+        assert_eq!(theme.muted, default_theme.muted);
+        assert_eq!(
+            theme.selection_background,
+            default_theme.selection_background
+        );
+        assert_eq!(
+            theme.selection_foreground,
+            default_theme.selection_foreground
+        );
+    }
+
+    #[test]
+    fn migrates_legacy_yellow_theme_to_orange() {
+        let mut theme = ThemeConfig {
+            accent: "#FABD2F".into(),
+            selection_background: "#d79921".into(),
+            ..ThemeConfig::default()
+        };
+        theme.migrate_legacy_defaults();
+        assert_eq!(theme.accent, "#fe8019");
+        assert_eq!(theme.selection_background, "#fe8019");
+    }
+
+    #[test]
+    fn legacy_selection_follows_custom_accent() {
+        let mut theme = ThemeConfig {
+            accent: "#83a598".into(),
+            selection_background: "#d79921".into(),
+            ..ThemeConfig::default()
+        };
+        theme.migrate_legacy_defaults();
+        assert_eq!(theme.accent, "#83a598");
+        assert_eq!(theme.selection_background, "#83a598");
+    }
+
+    #[test]
+    fn leaves_custom_theme_colors_unchanged() {
+        let mut theme = ThemeConfig {
+            accent: "#b8bb26".into(),
+            selection_background: "#458588".into(),
+            ..ThemeConfig::default()
+        };
+        theme.migrate_legacy_defaults();
+        assert_eq!(theme.accent, "#b8bb26");
+        assert_eq!(theme.selection_background, "#458588");
+    }
+
+    #[test]
+    fn expands_tilde_to_home_folder() {
+        let Some(home) = home_dir() else {
+            return;
+        };
+        assert_eq!(expand_home("~"), home);
+        assert_eq!(expand_home("~/Applications"), home.join("Applications"));
+    }
+
+    #[test]
+    fn leaves_other_paths_unexpanded() {
+        assert_eq!(expand_home("/Applications"), PathBuf::from("/Applications"));
+        assert_eq!(expand_home("~other/Apps"), PathBuf::from("~other/Apps"));
+        assert_eq!(expand_home("relative/~"), PathBuf::from("relative/~"));
+    }
+
+    #[test]
+    fn search_dirs_are_expanded() {
+        let Some(home) = home_dir() else {
+            return;
+        };
+        let config = parse(
+            r#"
+            [applications]
+            search_dirs = ["/Applications", "~/Applications"]
+            "#,
+        );
+        assert_eq!(
+            config.application_search_dirs(),
+            [PathBuf::from("/Applications"), home.join("Applications")]
+        );
+    }
 }
