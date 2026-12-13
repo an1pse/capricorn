@@ -123,3 +123,128 @@ fn levenshtein(left: &str, right: &str) -> usize {
 
     previous[right.len()]
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    fn apps(names: &[&str]) -> Vec<Application> {
+        names
+            .iter()
+            .map(|name| Application {
+                name: (*name).to_owned(),
+                path: PathBuf::from(format!("/Applications/{name}.app")),
+            })
+            .collect()
+    }
+
+    fn ranked_names<'a>(
+        query: &str,
+        applications: &'a [Application],
+        limit: usize,
+    ) -> Vec<&'a str> {
+        rank(query, applications, limit)
+            .into_iter()
+            .map(|index| applications[index].name.as_str())
+            .collect()
+    }
+
+    #[test]
+    fn returns_nothing_for_blank_queries() {
+        let applications = apps(&["Safari", "Mail"]);
+        assert!(rank("", &applications, 8).is_empty());
+        assert!(rank("   ", &applications, 8).is_empty());
+    }
+
+    #[test]
+    fn returns_nothing_when_limit_is_zero() {
+        let applications = apps(&["Safari"]);
+        assert!(rank("safari", &applications, 0).is_empty());
+    }
+
+    #[test]
+    fn ranks_case_insensitive_names() {
+        let applications = apps(&["Safari"]);
+        assert_eq!(ranked_names("SAFARI", &applications, 8), ["Safari"]);
+        assert_eq!(ranked_names("sAfA", &applications, 8), ["Safari"]);
+    }
+
+    #[test]
+    fn ranks_exact_match_above_longer_prefix_match() {
+        let applications = apps(&["Mailspring", "Mail"]);
+        assert_eq!(
+            ranked_names("mail", &applications, 8),
+            ["Mail", "Mailspring"]
+        );
+    }
+
+    #[test]
+    fn orders_prefix_word_prefix_substring_then_subsequence() {
+        let applications = apps(&["Console Debugger", "Xcode", "Visual Studio Code", "Codex"]);
+        assert_eq!(
+            ranked_names("code", &applications, 8),
+            ["Codex", "Visual Studio Code", "Xcode", "Console Debugger"]
+        );
+    }
+
+    #[test]
+    fn requires_every_term_to_match() {
+        let applications = apps(&["Android Studio", "Visual Studio Code"]);
+        assert_eq!(
+            ranked_names("studio code", &applications, 8),
+            ["Visual Studio Code"]
+        );
+    }
+
+    #[test]
+    fn tolerates_small_typos_in_longer_terms() {
+        let applications = apps(&["Safari"]);
+        assert_eq!(ranked_names("safrai", &applications, 8), ["Safari"]);
+    }
+
+    #[test]
+    fn rejects_typos_beyond_tolerance() {
+        let applications = apps(&["Mail"]);
+        assert!(rank("mial", &applications, 8).is_empty());
+    }
+
+    #[test]
+    fn breaks_score_ties_alphabetically() {
+        let applications = apps(&["Numbers", "Notes"]);
+        assert_eq!(ranked_names("n", &applications, 8), ["Notes", "Numbers"]);
+    }
+
+    #[test]
+    fn truncates_results_to_limit() {
+        let applications = apps(&["Calendar", "Calculator", "Camera"]);
+        assert_eq!(
+            ranked_names("ca", &applications, 2),
+            ["Calculator", "Calendar"]
+        );
+    }
+
+    #[test]
+    fn matches_unicode_equivalent_names() {
+        // Decomposed "e" + combining acute accent versus precomposed "é".
+        let applications = apps(&["Cafe\u{301} Menu"]);
+        assert_eq!(
+            ranked_names("caf\u{e9}", &applications, 8),
+            ["Cafe\u{301} Menu"]
+        );
+    }
+
+    #[test]
+    fn counts_gaps_between_subsequence_characters() {
+        assert_eq!(subsequence_gaps("ace", "abcde"), Some(2));
+        assert_eq!(subsequence_gaps("abc", "abc"), Some(0));
+        assert_eq!(subsequence_gaps("cab", "abc"), None);
+    }
+
+    #[test]
+    fn computes_levenshtein_distance() {
+        assert_eq!(levenshtein("kitten", "sitting"), 3);
+        assert_eq!(levenshtein("", "abc"), 3);
+        assert_eq!(levenshtein("same", "same"), 0);
+    }
+}
