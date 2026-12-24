@@ -23,7 +23,8 @@ use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::HashMap;
 use std::path::Path;
 
-const STRIP_HEIGHT: f64 = 38.0;
+// Used when the menu bar is hidden and so has no height to match.
+const DEFAULT_STRIP_HEIGHT: f64 = 30.0;
 const BORDER_HEIGHT: f64 = 1.0;
 const QUERY_LEFT: f64 = 16.0;
 const QUERY_AREA_WIDTH: f64 = 150.0;
@@ -186,12 +187,12 @@ impl LauncherDelegate {
         };
         let usable = screen.visibleFrame();
         let width = usable.size.width;
+        let full = screen.frame();
+        let usable_top = usable.origin.y + usable.size.height;
+        let height = strip_height(full.origin.y + full.size.height - usable_top);
         let frame = NSRect::new(
-            NSPoint::new(
-                usable.origin.x,
-                usable.origin.y + usable.size.height - STRIP_HEIGHT,
-            ),
-            NSSize::new(width, STRIP_HEIGHT),
+            NSPoint::new(usable.origin.x, usable_top - height),
+            NSSize::new(width, height),
         );
 
         let theme = &self.ivars().config.theme;
@@ -230,14 +231,24 @@ impl LauncherDelegate {
             cell.setScrollable(true);
         }
         query_field.sizeToFit();
-        center_vertically(&query_field, QUERY_LEFT, QUERY_AREA_WIDTH - QUERY_LEFT);
+        center_vertically(
+            &query_field,
+            height,
+            QUERY_LEFT,
+            QUERY_AREA_WIDTH - QUERY_LEFT,
+        );
 
         // A field's own placeholder sits too high in fonts with tall lines.
         let placeholder = text_label(mtm, &font);
         placeholder.setStringValue(ns_string!("Search applications…"));
         placeholder.setTextColor(Some(&color(&theme.muted)));
         placeholder.sizeToFit();
-        center_vertically(&placeholder, QUERY_LEFT, placeholder.frame().size.width);
+        center_vertically(
+            &placeholder,
+            height,
+            QUERY_LEFT,
+            placeholder.frame().size.width,
+        );
 
         let content_view = panel_window
             .contentView()
@@ -250,7 +261,7 @@ impl LauncherDelegate {
                 QUERY_AREA_WIDTH,
                 0.0,
                 (width - QUERY_AREA_WIDTH).max(0.0),
-                STRIP_HEIGHT,
+                height,
             ),
         );
         match_row.setClipsToBounds(true);
@@ -358,7 +369,10 @@ impl LauncherDelegate {
         let matches = self.ivars().matching_indices.borrow();
         let selected_index = self.ivars().selected_index.get();
         let query_is_empty = query.trim().is_empty();
-        let available = match_row.frame().size.width;
+        let NSSize {
+            width: available,
+            height,
+        } = match_row.frame().size;
 
         let mut widths = Vec::with_capacity(matches.len());
         for (index, item) in items.iter().enumerate() {
@@ -387,7 +401,12 @@ impl LauncherDelegate {
                     .setStringValue(ns_string!("No matching applications"));
                 item.name.setTextColor(Some(&color(&theme.muted)));
                 item.name.sizeToFit();
-                center_vertically(&item.name, ITEM_PADDING, item.name.frame().size.width);
+                center_vertically(
+                    &item.name,
+                    height,
+                    ITEM_PADDING,
+                    item.name.frame().size.width,
+                );
             }
         }
 
@@ -396,16 +415,17 @@ impl LauncherDelegate {
         let mut left = -row_offset(selected_right, available);
         for (index, (item, width)) in items.iter().zip(widths).enumerate() {
             if index == selected_index {
-                highlight.setFrame(rect(left, 0.0, width, STRIP_HEIGHT));
+                highlight.setFrame(rect(left, 0.0, width, height));
             }
             item.icon.setFrame(rect(
                 left + ITEM_PADDING,
-                (STRIP_HEIGHT - APP_ICON_SIZE) / 2.0,
+                (height - APP_ICON_SIZE) / 2.0,
                 APP_ICON_SIZE,
                 APP_ICON_SIZE,
             ));
             center_vertically(
                 &item.name,
+                height,
                 left + ITEM_PADDING + APP_ICON_SIZE + ICON_TEXT_GAP,
                 width - item_width(0.0, f64::MAX),
             );
@@ -469,6 +489,15 @@ pub fn run(config: Config, applications: Vec<Application>) -> Result<(), String>
     Ok(())
 }
 
+/// As tall as the menu bar, unless the menu bar is hidden.
+fn strip_height(menu_bar_height: f64) -> f64 {
+    if menu_bar_height < APP_ICON_SIZE {
+        DEFAULT_STRIP_HEIGHT
+    } else {
+        menu_bar_height
+    }
+}
+
 /// The width of one match, limited to the row so that a long name is shortened.
 fn item_width(name_width: f64, available: f64) -> f64 {
     (ITEM_PADDING * 2.0 + APP_ICON_SIZE + ICON_TEXT_GAP + name_width).min(available)
@@ -499,9 +528,9 @@ fn text_label(mtm: MainThreadMarker, font: &NSFont) -> Retained<NSTextField> {
     label
 }
 
-fn center_vertically(view: &NSView, x: f64, width: f64) {
+fn center_vertically(view: &NSView, strip_height: f64, x: f64, width: f64) {
     let height = view.frame().size.height;
-    view.setFrame(rect(x, (STRIP_HEIGHT - height) / 2.0, width, height));
+    view.setFrame(rect(x, (strip_height - height) / 2.0, width, height));
 }
 
 fn configured_font(mtm: MainThreadMarker, config: &FontConfig) -> Retained<NSFont> {
@@ -541,6 +570,16 @@ fn color(hex: &str) -> Retained<NSColor> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn strip_matches_the_menu_bar_height() {
+        assert_eq!(strip_height(37.0), 37.0);
+    }
+
+    #[test]
+    fn strip_keeps_a_usable_height_when_the_menu_bar_is_hidden() {
+        assert_eq!(strip_height(0.0), DEFAULT_STRIP_HEIGHT);
+    }
 
     #[test]
     fn item_is_as_wide_as_its_contents() {

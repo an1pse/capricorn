@@ -14,7 +14,8 @@ it belongs with them: one plain line, no decoration, nothing that grows.
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
-- One solid strip, 38 points tall, directly under the menu bar. It spans the
+- One solid strip, as tall as the menu bar and directly under it (30 points when
+  the menu bar is hidden). It spans the
   screen's usable width, so it does not cover a Dock on the side.
 - It opens on the screen that has keyboard focus.
 - Square corners, a one-point line along the bottom, and the normal Mac shadow.
