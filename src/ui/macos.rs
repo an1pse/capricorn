@@ -11,11 +11,13 @@ use objc2_app_kit::{
     NSAccessibility, NSApplication, NSApplicationActivationPolicy, NSApplicationDelegate,
     NSBackingStoreType, NSBox, NSBoxType, NSColor, NSControl, NSControlTextEditingDelegate,
     NSFocusRingType, NSFont, NSFontManager, NSFontTraitMask, NSImage, NSImageView, NSLineBreakMode,
-    NSPanel, NSResponder, NSScreen, NSTextField, NSTextFieldDelegate, NSTextView, NSTitlePosition,
-    NSView, NSWindowDelegate, NSWindowStyleMask, NSWorkspace,
+    NSPanel, NSResponder, NSScreen, NSTextField, NSTextFieldDelegate, NSTextView,
+    NSTextViewDidChangeSelectionNotification, NSTitlePosition, NSView, NSWindowDelegate,
+    NSWindowStyleMask, NSWorkspace,
 };
 use objc2_foundation::{
-    ns_string, NSNotification, NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString,
+    ns_string, NSNotification, NSNotificationCenter, NSObject, NSObjectProtocol, NSPoint, NSRect,
+    NSSize, NSString,
 };
 use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::HashMap;
@@ -131,6 +133,19 @@ define_class!(
     }
 
     unsafe impl NSTextFieldDelegate for LauncherDelegate {}
+
+    impl LauncherDelegate {
+        // Composing an accent or a character moves the cursor without reporting a text change.
+        #[unsafe(method(cursorDidMove:))]
+        fn cursor_did_move(&self, _notification: &NSNotification) {
+            if let (Some(field), Some(placeholder)) = (
+                self.ivars().query_field.get(),
+                self.ivars().placeholder.get(),
+            ) {
+                placeholder.setHidden(!field.stringValue().is_empty());
+            }
+        }
+    }
 );
 
 impl LauncherDelegate {
@@ -287,6 +302,16 @@ impl LauncherDelegate {
         if !panel_window.makeFirstResponder(first_responder) {
             eprintln!("The search field did not become the panel's first responder.");
         }
+        // SAFETY: The method takes a notification, and run() retains this delegate for the
+        // event loop.
+        unsafe {
+            NSNotificationCenter::defaultCenter().addObserver_selector_name_object(
+                self,
+                sel!(cursorDidMove:),
+                Some(NSTextViewDidChangeSelectionNotification),
+                None,
+            );
+        }
         self.ivars().panel.set(panel).ok();
     }
 
@@ -334,9 +359,6 @@ impl LauncherDelegate {
         let selected_index = self.ivars().selected_index.get();
         let query_is_empty = query.trim().is_empty();
         let available = match_row.frame().size.width;
-        if let Some(placeholder) = self.ivars().placeholder.get() {
-            placeholder.setHidden(!query.is_empty());
-        }
 
         let mut widths = Vec::with_capacity(matches.len());
         for (index, item) in items.iter().enumerate() {

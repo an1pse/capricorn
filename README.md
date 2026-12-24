@@ -36,8 +36,9 @@ mkdir -p ~/.config/capricorn
 cp config.example.toml ~/.config/capricorn/config.toml
 ```
 
-If your file has the old Gruvbox colors, delete its `[theme]` section to get the new
-look. The `[window]` section no longer does anything.
+If your file has the old Gruvbox colors, delete its `[theme]` section and set
+`bold = false` under `[font]` to get the new look. The `[window]` section no longer does
+anything.
 
 Capricorn reads `~/.config/capricorn/config.toml` first. If it is absent, it
 it still reads existing configuration from `~/Library/Application Support/Capricorn/`.
