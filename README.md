@@ -1,5 +1,9 @@
 # Capricorn
 
+<div align="center">
+    <img src="assets/capdemo.gif" alt="Gameplay of cavedive" />
+</div>
+
 ## Rationale
 After using macOS' spotlight after a while, I grew tired on waiting for it to search the application I want to launch.
 For example, I have to wait for more or less half a second for it to search. I want something that can look up stuff as fast as
@@ -8,9 +12,10 @@ Linux's launch tools (e.g. rofi, dmenu).
 ## Features
 
 - Searches installed `.app` bundles with case-insensitive, typo-tolerant matching.
-- Shows application icons and lets you navigate with arrow keys or Ctrl+P/Ctrl+N.
+- Shows application icons and lets you move between matches with Left/Right or
+  Ctrl+P/Ctrl+N. Left on the first match moves back into the typed text.
 - Enter launches the highlighted app; Escape or losing focus closes the launcher.
-- Uses a compact rounded UI with Gruvbox colors and an orange selection accent.
+- Shows everything on one plain line under the menu bar, like dmenu.
 - Supports TOML configuration, with SF Pro as the default font.
 
 ## Installation and Usage
@@ -35,6 +40,10 @@ Copy the sample configuration from the repository root to:
 mkdir -p ~/.config/capricorn
 cp config.example.toml ~/.config/capricorn/config.toml
 ```
+
+If your file has the old Gruvbox colors, delete its `[theme]` section and set
+`bold = false` under `[font]` to get the new look. The `[window]` section no longer does
+anything.
 
 Capricorn reads `~/.config/capricorn/config.toml` first. If it is absent, it
 it still reads existing configuration from `~/Library/Application Support/Capricorn/`.
