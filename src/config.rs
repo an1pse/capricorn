@@ -8,7 +8,6 @@ use std::path::{Path, PathBuf};
 pub struct Config {
     pub applications: ApplicationConfig,
     pub search: SearchConfig,
-    pub window: WindowConfig,
     pub font: FontConfig,
     pub theme: ThemeConfig,
 }
@@ -27,13 +26,6 @@ pub struct SearchConfig {
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(default)]
-pub struct WindowConfig {
-    pub width: f64,
-    pub height: f64,
-}
-
-#[derive(Clone, Debug, Deserialize)]
-#[serde(default)]
 pub struct FontConfig {
     pub family: String,
     pub size: f64,
@@ -45,8 +37,6 @@ pub struct FontConfig {
 pub struct ThemeConfig {
     pub background: String,
     pub foreground: String,
-    pub accent: String,
-    pub input_background: String,
     pub border: String,
     pub muted: String,
     pub selection_background: String,
@@ -58,7 +48,6 @@ impl Default for Config {
         Self {
             applications: ApplicationConfig::default(),
             search: SearchConfig::default(),
-            window: WindowConfig::default(),
             font: FontConfig::default(),
             theme: ThemeConfig::default(),
         }
@@ -83,21 +72,12 @@ impl Default for SearchConfig {
     }
 }
 
-impl Default for WindowConfig {
-    fn default() -> Self {
-        Self {
-            width: 760.0,
-            height: 320.0,
-        }
-    }
-}
-
 impl Default for FontConfig {
     fn default() -> Self {
         Self {
             family: "SF Pro".into(),
             size: 15.0,
-            bold: true,
+            bold: false,
         }
     }
 }
@@ -105,27 +85,12 @@ impl Default for FontConfig {
 impl Default for ThemeConfig {
     fn default() -> Self {
         Self {
-            background: "#282828".into(),
-            foreground: "#ebdbb2".into(),
-            accent: "#fe8019".into(),
-            input_background: "#3c3836".into(),
-            border: "#665c54".into(),
-            muted: "#a89984".into(),
-            selection_background: "#fe8019".into(),
-            selection_foreground: "#282828".into(),
-        }
-    }
-}
-
-impl ThemeConfig {
-    // Older config files wrote the former default Gruvbox yellow values
-    // explicitly. Move those defaults to the new orange accent.
-    fn migrate_legacy_defaults(&mut self) {
-        if self.accent.eq_ignore_ascii_case("#fabd2f") {
-            self.accent = "#fe8019".into();
-        }
-        if self.selection_background.eq_ignore_ascii_case("#d79921") {
-            self.selection_background = self.accent.clone();
+            background: "#1c1c1c".into(),
+            foreground: "#f3f3f3".into(),
+            border: "#333333".into(),
+            muted: "#a3a3a3".into(),
+            selection_background: "#f3f3f3".into(),
+            selection_foreground: "#1c1c1c".into(),
         }
     }
 }
@@ -139,10 +104,7 @@ impl Config {
 
         match fs::read_to_string(&path) {
             Ok(contents) => match toml::from_str::<Self>(&contents) {
-                Ok(mut config) => {
-                    config.theme.migrate_legacy_defaults();
-                    config
-                }
+                Ok(config) => config,
                 Err(error) => {
                     eprintln!(
                         "Could not parse {} ({error}); using default settings.",
@@ -224,27 +186,25 @@ mod tests {
             defaults.applications.search_dirs
         );
         assert_eq!(config.search.max_results, 8);
-        assert_eq!(config.window.width, 760.0);
-        assert_eq!(config.window.height, 320.0);
         assert_eq!(config.font.family, "SF Pro");
-        assert_eq!(config.theme.accent, "#fe8019");
+        assert_eq!(config.theme.background, "#1c1c1c");
     }
 
     #[test]
     fn partial_sections_keep_defaults_for_missing_fields() {
         let config = parse(
             r##"
-            [window]
-            width = 900.0
+            [font]
+            size = 18.0
 
             [theme]
-            accent = "#83a598"
+            muted = "#83a598"
             "##,
         );
-        assert_eq!(config.window.width, 900.0);
-        assert_eq!(config.window.height, 320.0);
-        assert_eq!(config.theme.accent, "#83a598");
-        assert_eq!(config.theme.background, "#282828");
+        assert_eq!(config.font.size, 18.0);
+        assert_eq!(config.font.family, "SF Pro");
+        assert_eq!(config.theme.muted, "#83a598");
+        assert_eq!(config.theme.background, "#1c1c1c");
         assert_eq!(config.search.max_results, 8);
     }
 
@@ -263,8 +223,6 @@ mod tests {
             defaults.applications.search_dirs
         );
         assert_eq!(example.search.max_results, defaults.search.max_results);
-        assert_eq!(example.window.width, defaults.window.width);
-        assert_eq!(example.window.height, defaults.window.height);
         assert_eq!(example.font.family, defaults.font.family);
         assert_eq!(example.font.size, defaults.font.size);
         assert_eq!(example.font.bold, defaults.font.bold);
@@ -272,8 +230,6 @@ mod tests {
         let (theme, default_theme) = (&example.theme, &defaults.theme);
         assert_eq!(theme.background, default_theme.background);
         assert_eq!(theme.foreground, default_theme.foreground);
-        assert_eq!(theme.accent, default_theme.accent);
-        assert_eq!(theme.input_background, default_theme.input_background);
         assert_eq!(theme.border, default_theme.border);
         assert_eq!(theme.muted, default_theme.muted);
         assert_eq!(
@@ -287,39 +243,32 @@ mod tests {
     }
 
     #[test]
-    fn migrates_legacy_yellow_theme_to_orange() {
-        let mut theme = ThemeConfig {
-            accent: "#FABD2F".into(),
-            selection_background: "#d79921".into(),
-            ..ThemeConfig::default()
-        };
-        theme.migrate_legacy_defaults();
-        assert_eq!(theme.accent, "#fe8019");
-        assert_eq!(theme.selection_background, "#fe8019");
+    fn default_theme_is_neutral() {
+        let config = Config::default();
+        assert_eq!(config.theme.background, "#1c1c1c");
+        assert_eq!(config.theme.foreground, "#f3f3f3");
+        assert_eq!(config.theme.border, "#333333");
+        assert_eq!(config.theme.muted, "#a3a3a3");
+        assert_eq!(config.theme.selection_background, "#f3f3f3");
+        assert_eq!(config.theme.selection_foreground, "#1c1c1c");
+        assert!(!config.font.bold);
     }
 
     #[test]
-    fn legacy_selection_follows_custom_accent() {
-        let mut theme = ThemeConfig {
-            accent: "#83a598".into(),
-            selection_background: "#d79921".into(),
-            ..ThemeConfig::default()
-        };
-        theme.migrate_legacy_defaults();
-        assert_eq!(theme.accent, "#83a598");
-        assert_eq!(theme.selection_background, "#83a598");
-    }
+    fn files_with_removed_settings_still_load() {
+        let config = parse(
+            r##"
+            [window]
+            width = 900.0
 
-    #[test]
-    fn leaves_custom_theme_colors_unchanged() {
-        let mut theme = ThemeConfig {
-            accent: "#b8bb26".into(),
-            selection_background: "#458588".into(),
-            ..ThemeConfig::default()
-        };
-        theme.migrate_legacy_defaults();
-        assert_eq!(theme.accent, "#b8bb26");
-        assert_eq!(theme.selection_background, "#458588");
+            [theme]
+            accent = "#fabd2f"
+            input_background = "#3c3836"
+            selection_background = "#d79921"
+            "##,
+        );
+        assert_eq!(config.theme.selection_background, "#d79921");
+        assert_eq!(config.theme.background, "#1c1c1c");
     }
 
     #[test]

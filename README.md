@@ -10,7 +10,7 @@ Linux's launch tools (e.g. rofi, dmenu).
 - Searches installed `.app` bundles with case-insensitive, typo-tolerant matching.
 - Shows application icons and lets you navigate with arrow keys or Ctrl+P/Ctrl+N.
 - Enter launches the highlighted app; Escape or losing focus closes the launcher.
-- Uses a compact rounded UI with Gruvbox colors and an orange selection accent.
+- Shows everything on one plain line under the menu bar, like dmenu.
 - Supports TOML configuration, with SF Pro as the default font.
 
 ## Installation and Usage
@@ -35,6 +35,9 @@ Copy the sample configuration from the repository root to:
 mkdir -p ~/.config/capricorn
 cp config.example.toml ~/.config/capricorn/config.toml
 ```
+
+If your file has the old Gruvbox colors, delete its `[theme]` section to get the new
+look. The `[window]` section no longer does anything.
 
 Capricorn reads `~/.config/capricorn/config.toml` first. If it is absent, it
 it still reads existing configuration from `~/Library/Application Support/Capricorn/`.
