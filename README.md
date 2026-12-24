@@ -1,5 +1,9 @@
 # Capricorn
 
+<div align="center">
+    <img src="assets/capdemo.gif" alt="Gameplay of cavedive" />
+</div>
+
 ## Rationale
 After using macOS' spotlight after a while, I grew tired on waiting for it to search the application I want to launch.
 For example, I have to wait for more or less half a second for it to search. I want something that can look up stuff as fast as
