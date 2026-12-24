@@ -28,8 +28,10 @@ it belongs with them: one plain line, no decoration, nothing that grows.
 
 ## How it behaves
 
-- Up/Down and Ctrl+P/Ctrl+N move the selection. Left/Right still move the text
-  cursor. Enter opens the app; Escape or losing focus closes the strip.
+- Left/Right move the selection while the text cursor is at the end of the typed
+  text. Left on the first match, or either key inside the text, moves the text
+  cursor. Ctrl+P/Ctrl+N and Up/Down also move the selection.
+- Enter opens the app; Escape or losing focus closes the strip.
 - When matches do not fit, the row scrolls just enough to show all of the
   selected one.
 - Search, ranking, app discovery and launching do not change.

@@ -8,7 +8,8 @@ Linux's launch tools (e.g. rofi, dmenu).
 ## Features
 
 - Searches installed `.app` bundles with case-insensitive, typo-tolerant matching.
-- Shows application icons and lets you navigate with arrow keys or Ctrl+P/Ctrl+N.
+- Shows application icons and lets you move between matches with Left/Right or
+  Ctrl+P/Ctrl+N. Left on the first match moves back into the typed text.
 - Enter launches the highlighted app; Escape or losing focus closes the launcher.
 - Shows everything on one plain line under the menu bar, like dmenu.
 - Supports TOML configuration, with SF Pro as the default font.

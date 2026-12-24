@@ -110,7 +110,7 @@ define_class!(
         unsafe fn control_text_view_do_command_by_selector(
             &self,
             _control: &NSControl,
-            _text_view: &NSTextView,
+            text_view: &NSTextView,
             command_selector: Sel,
         ) -> bool {
             if command_selector == sel!(moveDown:) || command_selector == sel!(moveUp:) {
@@ -121,6 +121,24 @@ define_class!(
                 };
                 self.move_selection(direction);
                 true
+            } else if command_selector == sel!(moveRight:) || command_selector == sel!(moveLeft:) {
+                let direction = if command_selector == sel!(moveRight:) {
+                    1
+                } else {
+                    -1
+                };
+                let cursor = text_view.selectedRange();
+                let cursor_at_end =
+                    cursor.length == 0 && cursor.location == text_view.string().length();
+                let selects = arrow_moves_selection(
+                    direction,
+                    cursor_at_end,
+                    self.ivars().selected_index.get(),
+                );
+                if selects {
+                    self.move_selection(direction);
+                }
+                selects
             } else if command_selector == sel!(insertNewline:) {
                 self.launch_selected();
                 true
@@ -489,6 +507,12 @@ pub fn run(config: Config, applications: Vec<Application>) -> Result<(), String>
     Ok(())
 }
 
+/// Left and Right edit the typed text unless the cursor is at its end. Left on the first
+/// match goes back into the text.
+fn arrow_moves_selection(direction: isize, cursor_at_end: bool, selected_index: usize) -> bool {
+    cursor_at_end && (direction > 0 || selected_index > 0)
+}
+
 /// As tall as the menu bar, unless the menu bar is hidden.
 fn strip_height(menu_bar_height: f64) -> f64 {
     if menu_bar_height < APP_ICON_SIZE {
@@ -570,6 +594,23 @@ fn color(hex: &str) -> Retained<NSColor> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn arrows_move_the_selection_when_the_cursor_is_at_the_end() {
+        assert!(arrow_moves_selection(1, true, 0));
+        assert!(arrow_moves_selection(-1, true, 1));
+    }
+
+    #[test]
+    fn left_on_the_first_match_moves_the_text_cursor() {
+        assert!(!arrow_moves_selection(-1, true, 0));
+    }
+
+    #[test]
+    fn arrows_move_the_text_cursor_inside_the_text() {
+        assert!(!arrow_moves_selection(1, false, 2));
+        assert!(!arrow_moves_selection(-1, false, 2));
+    }
 
     #[test]
     fn strip_matches_the_menu_bar_height() {
